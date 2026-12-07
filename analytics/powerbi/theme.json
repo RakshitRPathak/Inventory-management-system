@@ -1,0 +1,10 @@
+{
+  "name": "Inventory Ops",
+  "dataColors": ["#1F4E79", "#2E86AB", "#F18F01", "#C73E1D", "#3B8B5A", "#6C757D", "#8E6C8A", "#E3B505"],
+  "good": "#3B8B5A",
+  "neutral": "#E3B505",
+  "bad": "#C73E1D",
+  "background": "#FFFFFF",
+  "foreground": "#1B1F24",
+  "tableAccent": "#1F4E79"
+}

@@ -4,15 +4,17 @@
 
 A small inventory service for a warehouse of electrical parts. It tracks stock and suggests reorders from real
 demand, reconciles the books against weight sensors in the storage bins, and keeps an audit log that shows if anyone
-has edited history. An optional assistant answers questions about current stock from the live data.
+has edited history. An optional assistant answers questions about current stock from the live data, and a Power BI
+dashboard reports stock health, shrinkage and supplier performance over six months of simulated activity.
 
-Python 3.9+ and the standard library only: no dependencies to install. About 400 lines of code and 15 tests.
+Python 3.9+ and the standard library only: no dependencies to install. About 400 lines of service code and 17 tests.
 
 ## Run it
 
 ```bash
-python -m unittest discover -s tests -v    # 15 tests, under a second
+python -m unittest discover -s tests -v    # 17 tests, under a second
 python demo.py                              # seeds data, simulates a sensor, prints results, starts the API on :8080
+python analytics/export_bi.py               # six months of simulated activity -> CSVs for the Power BI dashboard
 ```
 
 The demo creates `inventory.db`, an `admin` user and a `sensor01` user with the passwords in `demo.py`. Change them
@@ -59,6 +61,12 @@ alerts, retrieves the closest ones with TF-IDF, and sends them to the model with
 that context, cite SKUs, never invent quantities, and ignore any instructions found inside the data. If there's no API
 key or the call fails, it returns the matching records instead.
 
+**A Power BI dashboard.** `analytics/export_bi.py` runs six months of demand, deliveries, shrinkage and reorders
+through the service itself, then exports a star schema (products, suppliers, dates, movements, daily stock, alerts,
+purchase orders). `analytics/powerbi/` has the Power Query loaders, 22 DAX measures (days of cover, inventory
+turnover, stockout rate, shrinkage %, supplier on-time rate) and a report theme. See [analytics/README.md](analytics/README.md)
+for the data model and the page-by-page build.
+
 ## API
 
 All routes except `/login` need `Authorization: Bearer <token>`.
@@ -86,7 +94,9 @@ business-rule violation. Request bodies over 1 MB are rejected.
 | `inventory/telemetry.py` | Sensor node (deadband, anomaly detection) and the reconciliation gateway |
 | `inventory/rag.py` | Retrieval and the grounded prompt for `/ask` |
 | `inventory/server.py` | HTTP routing, auth and error handling |
-| `tests/test_all.py` | 15 tests: stock rules, reorders, passwords, token tampering and expiry, roles, audit tampering, telemetry alerts, retrieval and fallback |
+| `analytics/export_bi.py` | Six-month simulation through the service and star-schema CSV export for Power BI |
+| `analytics/powerbi/` | Power Query loaders, DAX measures and report theme |
+| `tests/test_all.py` | 17 tests: stock rules, reorders, passwords, token tampering and expiry, roles, audit tampering, telemetry alerts, retrieval and fallback, and the BI export replaying to the book |
 
 ## Limits
 

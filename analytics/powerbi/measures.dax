@@ -1,0 +1,48 @@
+// DAX measures for the inventory dashboard.
+// Table names match the query names in load_queries.pq: Products, Suppliers, Dates, Movements,
+// DailyStock, Alerts, PurchaseOrders, ReorderSuggestions.
+// Create each one with Modeling > New measure and paste the line(s) after the comment.
+// Expected full-period values (from `python analytics/export_bi.py`) are noted so you can check the model.
+
+// ---------- Flow ----------
+Units Sold = CALCULATE ( SUM ( Movements[Units] ), Movements[MovementType] = "Sale" )                // 9,483
+Units Received = CALCULATE ( SUM ( Movements[Units] ), Movements[MovementType] = "Receipt" )
+Units Written Off = CALCULATE ( SUM ( Movements[Units] ), Movements[MovementType] = "Write-off" )   // 90
+Sales Value at Cost = CALCULATE ( SUM ( Movements[ValueAtCost] ), Movements[MovementType] = "Sale" ) // 77,367.55
+
+Units Sold MoM % =
+VAR Prev = CALCULATE ( [Units Sold], DATEADD ( Dates[Date], -1, MONTH ) )
+RETURN IF ( NOT ISBLANK ( Prev ), DIVIDE ( [Units Sold] - Prev, Prev ) )
+
+// ---------- Stock position (semi-additive: take the last day in the filter, don't sum across days) ----------
+Closing Stock Units = CALCULATE ( SUM ( DailyStock[ClosingQty] ), LASTDATE ( Dates[Date] ) )        // 761
+Closing Stock Value = CALCULATE ( SUM ( DailyStock[ClosingValue] ), LASTDATE ( Dates[Date] ) )      // 8,056.40
+
+Avg Daily Demand = DIVIDE ( [Units Sold], DISTINCTCOUNT ( Dates[Date] ) )
+Days of Cover = DIVIDE ( [Closing Stock Units], [Avg Daily Demand] )                                // 14.7
+
+Avg Stock Value = AVERAGEX ( VALUES ( Dates[Date] ), CALCULATE ( SUM ( DailyStock[ClosingValue] ) ) )
+Inventory Turnover = DIVIDE ( [Sales Value at Cost], [Avg Stock Value] )                            // 8.55
+
+Stockout Days = CALCULATE ( COUNTROWS ( DailyStock ), DailyStock[IsStockout] = TRUE () )
+Stockout Rate = DIVIDE ( [Stockout Days], COUNTROWS ( DailyStock ) )                                 // 0.77%
+
+Items At or Below Reorder Point =
+COUNTROWS (
+    FILTER (
+        VALUES ( Products[SKU] ),
+        [Closing Stock Units] <= CALCULATE ( MAX ( Products[ReorderPoint] ) )
+    )
+)                                                                                                    // 10
+
+// ---------- Shrinkage ----------
+Shrinkage % = DIVIDE ( [Units Written Off], [Units Sold] + [Units Written Off] )                    // 0.94%
+Shrinkage Value = CALCULATE ( SUM ( Movements[ValueAtCost] ), Movements[MovementType] = "Write-off" )
+Shrinkage Alerts = CALCULATE ( COUNTROWS ( Alerts ), Alerts[AlertKind] = "shrinkage" )             // 20
+Sensor Anomalies = CALCULATE ( COUNTROWS ( Alerts ), Alerts[AlertKind] = "edge_anomaly" )
+
+// ---------- Suppliers ----------
+POs Received = CALCULATE ( COUNTROWS ( PurchaseOrders ), PurchaseOrders[Status] = "Received" )
+PO On-Time % = DIVIDE ( CALCULATE ( COUNTROWS ( PurchaseOrders ), PurchaseOrders[OnTime] = TRUE () ), [POs Received] )  // 87.0%
+Avg Lead Time Days = CALCULATE ( AVERAGE ( PurchaseOrders[ActualLeadDays] ), PurchaseOrders[Status] = "Received" )     // 6.3
+Open PO Value = CALCULATE ( SUM ( PurchaseOrders[ValueAtCost] ), PurchaseOrders[Status] = "Open" )

@@ -1,0 +1,11 @@
+SKU,ProductName,Qty,DailyDemand,DaysOfCover,OrderQty
+SKU-011,Arc Flash Face Shield,2,0.5,4.0,14
+SKU-013,Digital Multimeter,5,0.87,5.8,24
+SKU-021,Terminal Block 10-Way,27,4.57,5.9,124
+SKU-005,MCB 16A Single Pole,28,3.97,7.1,103
+SKU-014,Insulated Screwdriver Set,5,0.63,7.9,16
+SKU-008,Fibre Patch Cord 2m,21,2.53,8.3,63
+SKU-015,Crimping Tool,5,0.4,12.5,8
+SKU-022,DIN Rail 1m,27,2.0,13.5,39
+SKU-023,RJ45 Connectors Pack of 50,18,1.23,14.6,23
+SKU-012,Lockout Tagout Kit,4,0.23,17.1,4

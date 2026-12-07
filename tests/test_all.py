@@ -71,4 +71,22 @@ class RAG(unittest.TestCase):
     def test_no_hits(self):
         self.assertEqual(rag.ask(fresh(), "zebra spaceship", llm=lambda s, u: "x")["sources"], [])
 
+class Analytics(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from analytics.export_bi import build, tables
+        cls.svc, pos, first, initial = build(days=60, seed=1)
+        cls.out = tables(cls.svc, pos, first, 60, initial)
+    def test_daily_stock_replays_to_database(self):
+        daily = self.out["fact_daily_stock"][1]
+        last = self.out["dim_date"][1][-1][0]
+        for sku, qty in ((r[1], r[5]) for r in daily if r[0] == last):
+            self.assertEqual(qty, self.svc.get(sku)["qty"])        # replayed movements match the book
+        self.assertTrue(all(r[5] >= 0 and r[2] + r[3] - r[4] == r[5] for r in daily))
+    def test_exports_are_consistent(self):
+        mov = self.out["fact_movements"][1]
+        received = sum(r[5] for r in mov if r[3] == "Receipt")
+        self.assertEqual(received, sum(r[6] for r in self.out["fact_purchase_orders"][1] if r[10] == "Received"))
+        self.assertEqual(self.svc.audit.verify(), (True, None))
+
 if __name__ == "__main__": unittest.main()
